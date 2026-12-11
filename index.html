@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaakku Mazha</title>
+<meta name="claude:search" content="A falling-words typing game: English words drop like monsoon rain over a riverside house, and the player types each one before it hits the water. Missed words raise the flood; levels get faster. Dark rainy night scene with palm trees, golden power words, combo scoring, WPM and accuracy stats. Similar to ZType or typing-tutor word rain games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade, Kerala monsoon night — Manglish, warm, a bit cheeky
+   IDEA: a rain gauge on a riverbank; every word is a raindrop, every miss raises the river
+   PICTURE: the game field itself — night sky, palms, a tiled-roof house on stilts, rising water
+   COLOUR and TYPE: deep monsoon teal, palm green support, mango-yellow accent; Baloo Chettan 2
+   LAYOUT: modest title row, the field as the hero, typing bar under it, stats in the HUD */
+:root{color-scheme:dark;--bg:#071c22;--sky1:#0b2f38;--sky2:#123f47;--ink:#e9f4f1;--muted:#9fc1bd;--palm:#1f6b4a;--mango:#ffc233;--water:#1b7f8f;--bad:#ff6b6b;--panel:#0d2a31;--line:#1f4b53}
+:root[data-theme=light]{color-scheme:light;--bg:#dbe9e6;--panel:#f4faf8;--ink:#0b2a30;--muted:#3d6461;--line:#b8d1cc}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo Chettan 2","Nirmala UI",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mango);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:860px;margin:0 auto;padding:16px max(3vw,12px) 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.5px}
+h1 span{color:var(--mango)}
+.tagline{margin:0;color:var(--muted);font-size:15px}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-size:18px;flex:none}
+</style>
+<main>
+  <div class="top">
+    <div>
+      <h1>Vaakku <span>Mazha</span></h1>
+      <p class="tagline">Mazha pole vaakkukal veezhunnu — vellathil veezhum munpe type cheyyu.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
+      <button class="iconbtn" id="muteBtn" aria-label="Sound on/off">🔊</button>
+    </div>
+  </div>
+
+<style>
+.game{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.field{position:relative;height:clamp(330px,calc(var(--vvh,100vh) - 260px),600px);background:linear-gradient(#06161b,var(--sky1) 45%,var(--sky2));overflow:hidden;touch-action:manipulation}
+.rain{position:absolute;inset:-40px 0 0;background-image:repeating-linear-gradient(105deg,transparent 0 22px,rgba(190,230,235,.10) 22px 23px,transparent 23px 47px);animation:fall .5s linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translateY(40px)}}
+.scene{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;pointer-events:none}
+.water{position:absolute;left:0;right:0;bottom:0;height:8%;background:linear-gradient(rgba(40,160,175,.85),rgba(10,70,85,.95));transition:height .6s cubic-bezier(.3,.8,.3,1);pointer-events:none}
+.water::before{content:"";position:absolute;left:0;right:0;top:-7px;height:14px;background:radial-gradient(ellipse 18px 7px at 18px 7px,rgba(80,190,200,.9) 98%,transparent) 0 0/36px 14px repeat-x;animation:wave 2.4s linear infinite}
+@keyframes wave{to{background-position:36px 0}}
+.word{position:absolute;top:0;left:0;padding:2px 12px 3px;border-radius:999px;white-space:nowrap;font-size:clamp(17px,2.6vw,21px);font-weight:600;color:#eafcff;background:rgba(9,40,48,.72);border:1px solid rgba(160,220,228,.35);will-change:transform;pointer-events:none}
+.word::before{content:"💧";font-size:.7em;margin-right:5px;opacity:.85}
+.word.gold{border-color:var(--mango);background:rgba(70,50,0,.75)}
+.word.gold::before{content:"☀️"}
+.word.bolt::before{content:"⚡"}
+.word.target{border-color:var(--mango);box-shadow:0 0 0 2px rgba(255,194,51,.35)}
+.word b{color:var(--mango);font-weight:800}
+.pop{position:absolute;pointer-events:none;font-weight:800;color:var(--mango);font-size:20px;transform:translate(-50%,-50%);animation:pop .8s ease-out forwards;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}25%{opacity:1;transform:translate(-50%,-80%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%)}}
+.splash{position:absolute;width:46px;height:12px;border-radius:50%;border:2px solid rgba(160,230,240,.9);transform:translate(-50%,-50%);animation:ring .6s ease-out forwards;pointer-events:none}
+@keyframes ring{to{width:120px;height:30px;opacity:0}}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;z-index:3}
+.chip{background:rgba(5,25,30,.7);border:1px solid rgba(160,220,228,.25);border-radius:999px;padding:2px 12px;font-size:15px;color:#dff4f1;white-space:nowrap}
+.chip strong{color:var(--mango);font-variant-numeric:tabular-nums}
+.drops{letter-spacing:1px}
+.banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(24px,5vw,38px);font-weight:800;color:var(--mango);text-shadow:0 3px 12px rgba(0,0,0,.7);white-space:nowrap;animation:pop 1.6s ease-out forwards;pointer-events:none;z-index:4}
+.freeze .word{border-color:#9be7ff}
+.shake{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+  <section class="game">
+    <div class="field" id="field">
+      <div class="rain"></div>
+      <svg class="scene" viewBox="0 0 800 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3a37"/><stop offset="1" stop-color="#082622"/></linearGradient>
+          <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6532e"/><stop offset="1" stop-color="#7a2f19"/></linearGradient>
+          <g id="palm">
+            <path d="M0 0 C 4 -60 10 -110 6 -160" stroke="#3a2a1c" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <g fill="#1f6b4a" stroke="#14503a" stroke-width="1.5">
+              <path d="M6 -160 C -30 -175 -60 -160 -78 -132 C -50 -150 -25 -152 6 -158Z"/>
+              <path d="M6 -160 C 40 -178 72 -165 88 -136 C 60 -152 34 -154 6 -158Z"/>
+              <path d="M6 -160 C -10 -195 -40 -205 -62 -198 C -36 -190 -18 -180 6 -160Z"/>
+              <path d="M6 -160 C 24 -196 54 -204 76 -192 C 50 -188 30 -178 6 -160Z"/>
+              <path d="M6 -160 C 0 -190 10 -214 26 -222 C 16 -200 12 -182 6 -160Z"/>
+            </g>
+            <circle cx="2" cy="-156" r="5" fill="#6b4a1f"/><circle cx="11" cy="-154" r="5" fill="#5c3f19"/>
+          </g>
+        </defs>
+        <path d="M0 150 C 120 110 220 130 320 115 C 430 100 520 135 640 112 C 720 98 770 110 800 104 L800 240 L0 240Z" fill="url(#hill)"/>
+        <use href="#palm" transform="translate(90 205) scale(.95)"/>
+        <use href="#palm" transform="translate(170 212) scale(.7)"/>
+        <use href="#palm" transform="translate(300 214) scale(.62)"/>
+        <use href="#palm" transform="translate(540 210) scale(.8)"/>
+        <use href="#palm" transform="translate(690 208) scale(1.05)"/>
+        <g transform="translate(345 160)">
+          <rect x="6" y="38" width="5" height="40" fill="#4a3322"/><rect x="104" y="38" width="5" height="40" fill="#4a3322"/><rect x="56" y="38" width="5" height="40" fill="#4a3322"/>
+          <rect x="0" y="0" width="116" height="40" rx="2" fill="#e8d6b5"/>
+          <rect x="0" y="32" width="116" height="8" fill="#c9b48f"/>
+          <path d="M-14 4 L58 -36 L130 4 Z" fill="url(#roof)"/>
+          <path d="M-14 4 L58 -36 L130 4" stroke="#5a200f" stroke-width="3" fill="none"/>
+          <rect x="46" y="10" width="22" height="30" fill="#5b3a22"/>
+          <rect x="12" y="12" width="20" height="14" fill="#ffcf6a"/><rect x="84" y="12" width="20" height="14" fill="#ffcf6a"/>
+        </g>
+      </svg>
+      <div class="water" id="water"></div>
+      <div class="hud">
+        <span class="chip">Score <strong id="hScore">0</strong></span>
+        <span class="chip">Level <strong id="hLevel">1</strong></span>
+        <span class="chip">WPM <strong id="hWpm">0</strong></span>
+        <span class="chip">Combo <strong id="hCombo">×1</strong></span>
+        <span class="chip drops" id="hWater" title="Vellam">🏠🏠🏠🏠🏠</span>
+      </div>
+      <div id="words"></div>
+    </div>
+
+<style>
+.typebar{display:flex;gap:10px;align-items:center;padding:12px;background:var(--panel);border-top:1px solid var(--line)}
+.typebar input{flex:1;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-size:20px;font-weight:600}
+.typebar input.wrong{border-color:var(--bad);color:var(--bad)}
+.typebar input.ok{border-color:var(--mango)}
+.hint{font-size:13px;color:var(--muted);white-space:nowrap}
+@media (max-width:560px){.hint{display:none}}
+</style>
+    <div class="typebar">
+      <input id="typed" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Ivide type cheyyu…" aria-label="Type the falling word">
+      <span class="hint">Esc = pause · Enter = clear</span>
+    </div>
+
+<style>
+.overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(4,18,22,.72);backdrop-filter:blur(3px);overflow:auto}
+.card{width:100%;max-width:470px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px 20px 18px;text-align:center}
+.card h2{margin:0 0 4px;font-size:clamp(26px,5vw,34px);line-height:1.1;color:var(--mango)}
+.card p{margin:0 0 12px;color:var(--muted);font-size:15px}
+.label{font-size:14px;color:var(--muted);margin:10px 0 4px;text-align:left}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opt{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;padding:6px 4px;min-height:44px;cursor:pointer;line-height:1.2;font-size:15px}
+.opt small{display:block;font-size:12px;color:var(--muted)}
+.opt[aria-pressed=true]{border-color:var(--mango);background:rgba(255,194,51,.13);color:var(--mango)}
+.go{margin-top:16px;width:100%;height:50px;border:0;border-radius:12px;background:var(--mango);color:#2a1c00;font-weight:800;font-size:19px;cursor:pointer}
+.ghost{margin-top:8px;width:100%;height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:6px}
+.stat b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:13px;color:var(--muted)}
+.missed{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 0}
+.missed span{border:1px dashed var(--line);border-radius:999px;padding:0 10px;font-size:15px}
+.best{font-size:14px;color:var(--muted);margin-top:10px}
+.overlay[hidden],[hidden]{display:none!important}
+#confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:11}
+</style>
+    <div class="overlay" id="startCard">
+      <div class="card">
+        <h2>Mazha thudangaarayi ☔</h2>
+        <p>Vaakku type cheythaal athu pottum. Miss aayaal vellam kerum — 5 vattam miss aayaal veedu mungum!</p>
+        <div class="label">Vaakkukal</div>
+        <div class="opts" id="modeOpts">
+          <button class="opt" data-mode="daily" aria-pressed="true">Daily English<small>Spoken words</small></button>
+          <button class="opt" data-mode="tech" aria-pressed="false">Tech / .NET<small>Developer words</small></button>
+          <button class="opt" data-mode="mix" aria-pressed="false">Mix<small>Randum koodi</small></button>
+        </div>
+        <div class="label">Speed</div>
+        <div class="opts" id="speedOpts">
+          <button class="opt" data-speed="easy" aria-pressed="false">🌦️ Chaattal<small>Easy</small></button>
+          <button class="opt" data-speed="medium" aria-pressed="true">🌧️ Mazha<small>Medium</small></button>
+          <button class="opt" data-speed="hard" aria-pressed="false">⛈️ Perumazha<small>Hard</small></button>
+        </div>
+        <button class="go" id="startBtn">Start ☔</button>
+        <div class="best" id="bestLine"></div>
+      </div>
+    </div>
+    <div class="overlay" id="pauseCard" hidden>
+      <div class="card">
+        <h2>Pause ⏸</h2>
+        <p>Chaaya kudichittu vaa ☕ — mazha kaathirikkum.</p>
+        <button class="go" id="resumeBtn">Thudaru</button>
+        <button class="ghost" id="quitBtn">Menu-ilekku</button>
+      </div>
+    </div>
+    <div class="overlay" id="overCard" hidden>
+      <canvas id="confetti"></canvas>
+      <div class="card">
+        <h2 id="overTitle">Veedu mungi! 🌊</h2>
+        <p id="overSub"></p>
+        <div class="stats">
+          <div class="stat"><b id="oScore">0</b><span>Score</span></div>
+          <div class="stat"><b id="oWpm">0</b><span>WPM</span></div>
+          <div class="stat"><b id="oAcc">0%</b><span>Accuracy</span></div>
+          <div class="stat"><b id="oWords">0</b><span>Words</span></div>
+          <div class="stat"><b id="oLevel">1</b><span>Level</span></div>
+          <div class="stat"><b id="oCombo">0</b><span>Best combo</span></div>
+        </div>
+        <div id="missedBox"><div class="label" style="text-align:center">Ee vaakkukal onnu koodi practice cheyyu:</div><div class="missed" id="missed"></div></div>
+        <button class="go" id="againBtn">Veendum kalikkaam</button>
+        <button class="ghost" id="menuBtn">Menu</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const WORDS = {
+  daily: "a am an as at be by do go he if in is it me my no of on or so to up us we all and any are ask bad big boy buy can car cut day did eat end eye far few fun get got has her him his how its job let lot man may new not now off old one our out own pay put red run say see she sit six sun ten the too try two use was way who why yes yet you able also away back been best book both call came care city come cool data does done door down each easy even ever face fact fall feel find fine five food four free from full game gave give good hair half hand hard have head hear help here high hold home hope hour idea into just keep kind knew know last late left life like line list live long look love made make many meet mind more most move much must name near need next nice note only open over pass past plan play rain read real rest ride road room safe said same save seen sell send ship shop show side sign size slow some soon stay stop sure take talk team tell than that them then they this time tree true turn very wait walk want warm week well went were what when will wish with word work year your about after again agree alone always answer around before begin better bring build check child clean clear close could dream early earth every family father friend happy heavy honest hungry inside letter listen little mother never office people please pretty quiet ready really return river simple sister sleep small smile sorry speak start story strong study sweet thank think today together tomorrow travel under until village voice water where which while window world write wrong young beautiful breakfast children different evening important interview language morning practice question remember something sometimes teacher weather yesterday".split(" "),
+  tech: "api app bug css git sql log url xml json null void enum task loop list code test data host port node repo push pull merge build class async await yield query index scope stack queue array cache token claim route debug fetch patch event model view state store hooks props redis kafka azure docker linux mutex retry proxy regex tuple float int32 const static sealed public private record struct method object string delegate lambda linq generic interface abstract override virtual nullable boolean decimal handler service request response endpoint controller middleware dependency injection repository migration entity context mediator command validate serialize exception transaction rollback deadlock pipeline container kubernetes terraform deployment microservice monolith gateway database schema foreign primary constraint parameter argument compiler runtime framework assembly namespace reflection attribute iterator enumerable observable throttle caching session cookie header payload webhook latency scalable logging tracing metrics refactor unittest integration solid cqrs".split(" "),
+};
+WORDS.mix = WORDS.daily.concat(WORDS.tech);
+const SPEED = { easy: { v: 34, gap: 2300 }, medium: { v: 48, gap: 1800 }, hard: { v: 66, gap: 1350 } };
+const CHEERS = ["Kidu! 🔥", "Adipoli! ✨", "Polichu! 💥", "Mass! 😎", "Super! 👌", "Kollaam! 🙌"];
+const MAX_WATER = 5;
+let mode = "daily", speed = "medium", g = null, raf = 0, muted = false;
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+muted = !!store.get("vm-mute");
+
+/* sound */
+let actx = null;
+function tone(f, d, type = "sine", delay = 0, vol = .1) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime + delay, o = actx.createOscillator(), gn = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); gn.gain.setValueAtTime(vol, t);
+    gn.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(gn).connect(actx.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+const sfx = {
+  key: () => tone(900, .03, "triangle", 0, .03),
+  pop: () => { tone(660, .07, "triangle"); tone(990, .09, "sine", .05); },
+  wrong: () => tone(180, .09, "square", 0, .04),
+  splash: () => { tone(220, .18, "sine", 0, .12); tone(140, .25, "triangle", .05, .08); },
+  level: () => [523, 659, 784].forEach((f, i) => tone(f, .14, "sine", i * .08)),
+  power: () => [784, 988, 1319].forEach((f, i) => tone(f, .1, "sine", i * .05)),
+  over: () => [392, 330, 262].forEach((f, i) => tone(f, .25, "triangle", i * .15)),
+  best: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, "sine", i * .12, .13)),
+};
+function paintMute() { $("muteBtn").textContent = muted ? "🔇" : "🔊"; $("muteBtn").setAttribute("aria-pressed", muted); }
+$("muteBtn").onclick = () => { muted = !muted; store.set("vm-mute", muted); paintMute(); };
+paintMute();
+
+/* viewport height that follows the phone keyboard */
+function fitHeight() { const h = window.visualViewport ? visualViewport.height : innerHeight; document.documentElement.style.setProperty("--vvh", h + "px"); }
+fitHeight();
+(window.visualViewport || window).addEventListener("resize", fitHeight);
+
+/* menu options */
+function pick(groupId, attr, val) { document.querySelectorAll(`#${groupId} .opt`).forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === val)); }
+const saved = store.get("vm-opts");
+if (saved) { mode = saved.mode in WORDS ? saved.mode : mode; speed = saved.speed in SPEED ? saved.speed : speed; }
+pick("modeOpts", "mode", mode); pick("speedOpts", "speed", speed);
+$("modeOpts").onclick = e => { const b = e.target.closest(".opt"); if (b) { mode = b.dataset.mode; pick("modeOpts", "mode", mode); showBest(); } };
+$("speedOpts").onclick = e => { const b = e.target.closest(".opt"); if (b) { speed = b.dataset.speed; pick("speedOpts", "speed", speed); showBest(); } };
+const bestKey = () => `vm-best-${mode}-${speed}`;
+function showBest() {
+  const b = store.get(bestKey());
+  $("bestLine").textContent = b ? `Best: ${b.score} points · ${b.wpm} WPM · Level ${b.level}` : "Ithu vare best illa — aadyathe record ningalude aakatte!";
+}
+showBest();
+
+/* game */
+const field = $("field"), wordsEl = $("words"), input = $("typed");
+function newGame() {
+  wordsEl.innerHTML = "";
+  g = { words: [], score: 0, level: 1, done: 0, water: 0, combo: 0, bestCombo: 0, keys: 0, good: 0, chars: 0,
+        start: performance.now(), last: performance.now(), spawnIn: 600, freezeUntil: 0, paused: false, over: false,
+        missed: [], recent: [] };
+  input.value = ""; input.className = "";
+  hud(); setWater();
+  ["startCard", "pauseCard", "overCard"].forEach(id => $(id).hidden = true);
+  store.set("vm-opts", { mode, speed });
+  input.focus();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+function pickWord() {
+  const maxLen = 3 + g.level * 1.5 + (speed === "hard" ? 2 : 0);
+  let pool = WORDS[mode].filter(w => w.length <= maxLen);
+  if (pool.length < 25) pool = WORDS[mode];
+  for (let i = 0; i < 12; i++) {
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    if (!g.recent.includes(w) && !g.words.some(x => x.text === w || x.text[0] === w[0])) { g.recent = [w, ...g.recent].slice(0, 20); return w; }
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function spawn() {
+  const text = pickWord(), el = document.createElement("span");
+  const r = Math.random(), kind = g.level > 1 && r < .06 ? "gold" : g.level > 2 && r < .1 ? "bolt" : "";
+  el.className = "word " + kind;
+  el.textContent = text;
+  wordsEl.appendChild(el);
+  const W = field.clientWidth, w = el.offsetWidth;
+  const base = SPEED[speed].v * (1 + (g.level - 1) * .13);
+  const word = { text, el, kind, x: 8 + Math.random() * Math.max(0, W - w - 16), y: document.querySelector(".hud").offsetHeight + 16, v: base * (.85 + Math.random() * .3) };
+  el.style.transform = `translate(${word.x}px,${word.y}px)`;
+  g.words.push(word);
+}
+function waterLine() { return field.clientHeight * (1 - (.08 + g.water * .075)); }
+function setWater() { $("water").style.height = (8 + g.water * 7.5) + "%"; $("hWater").textContent = "🏠".repeat(MAX_WATER - g.water) + "🌊".repeat(g.water); }
+function hud() {
+  $("hScore").textContent = g.score; $("hLevel").textContent = g.level;
+  $("hWpm").textContent = wpm(); $("hCombo").textContent = "×" + mult();
+}
+const mult = () => 1 + Math.min(4, Math.floor(g.combo / 5));
+function wpm() { const min = (performance.now() - g.start) / 60000; return min < .05 ? 0 : Math.round(g.chars / 5 / min); }
+
+function loop(t) {
+  if (!g || g.over) return;
+  const dt = Math.min(.05, (t - g.last) / 1000);
+  g.last = t;
+  if (!g.paused) {
+    const frozen = t < g.freezeUntil;
+    field.classList.toggle("freeze", frozen);
+    g.spawnIn -= dt * 1000;
+    if (g.spawnIn <= 0) { spawn(); g.spawnIn = SPEED[speed].gap * Math.pow(.9, g.level - 1) * (.8 + Math.random() * .4); }
+    const line = waterLine();
+    for (const w of [...g.words]) {
+      w.y += w.v * dt * (frozen ? .25 : 1);
+      w.el.style.transform = `translate(${w.x}px,${w.y}px)`;
+      if (w.y + w.el.offsetHeight > line) miss(w);
+    }
+    if ((t | 0) % 500 < 20) hud();
+  }
+  raf = requestAnimationFrame(loop);
+}
+function remove(w) { w.el.remove(); g.words = g.words.filter(x => x !== w); }
+function fx(cls, x, y, text) {
+  const el = document.createElement("div");
+  el.className = cls; el.style.left = x + "px"; el.style.top = y + "px";
+  if (text) el.textContent = text;
+  field.appendChild(el); setTimeout(() => el.remove(), 900);
+}
+function miss(w) {
+  remove(w);
+  if (!g.missed.includes(w.text)) g.missed.push(w.text);
+  g.water++; g.combo = 0;
+  fx("splash", w.x + w.el.offsetWidth / 2, waterLine());
+  sfx.splash(); setWater(); hud(); match();
+  if (g.water >= MAX_WATER) gameOver();
+}
+function banner(text) { const b = document.createElement("div"); b.className = "banner"; b.textContent = text; field.appendChild(b); setTimeout(() => b.remove(), 1600); }
+function hit(w) {
+  const cx = w.x + w.el.offsetWidth / 2, cy = w.y;
+  remove(w);
+  g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo); g.done++; g.chars += w.text.length + 1;
+  g.score += w.text.length * 10 * mult() * g.level;
+  sfx.pop();
+  fx("pop", cx, cy, g.combo % 5 === 0 ? `Combo ×${mult()} 🔥` : Math.random() < .3 ? CHEERS[Math.floor(Math.random() * CHEERS.length)] : "+" + w.text.length * 10 * mult() * g.level);
+  if (w.kind === "gold" && g.water > 0) { g.water--; setWater(); sfx.power(); banner("☀️ Veyil vannu — vellam irangi!"); }
+  if (w.kind === "bolt") { sfx.power(); g.freezeUntil = performance.now() + 4000; banner("⚡ Slow motion!"); }
+  if (g.done % 10 === 0) { g.level++; sfx.level(); banner(`Level ${g.level} — mazha koodunnu!`); }
+  hud();
+}
+/* the input decides the target: the lowest word that starts with what you typed */
+function match() {
+  const v = input.value.trim().toLowerCase();
+  let target = null;
+  for (const w of g.words) { w.el.classList.remove("target"); w.el.textContent = w.text; }
+  if (v) for (const w of g.words) if (w.text.startsWith(v) && (!target || w.y > target.y)) target = w;
+  if (target) {
+    target.el.classList.add("target");
+    target.el.innerHTML = "<b></b>"; target.el.firstChild.textContent = target.text.slice(0, v.length);
+    target.el.appendChild(document.createTextNode(target.text.slice(v.length)));
+  }
+  input.className = !v ? "" : target ? "ok" : "wrong";
+  return { v, target };
+}
+input.addEventListener("input", e => {
+  if (!g || g.over || g.paused) { input.value = ""; return; }
+  const { v, target } = match();
+  if (e.inputType && e.inputType.startsWith("delete")) return;
+  g.keys++;
+  if (!v) return;
+  if (!target) { sfx.wrong(); g.combo = 0; hud(); input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake"); return; }
+  g.good++; sfx.key();
+  if (target.text === v) { hit(target); input.value = ""; match(); }
+});
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" || (e.key === " " && !input.value.trim())) { e.preventDefault(); input.value = ""; if (g) match(); }
+  if (e.key === "Escape") togglePause();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.activeElement !== input) togglePause(); });
+field.addEventListener("pointerdown", () => { if (g && !g.paused && !g.over) setTimeout(() => input.focus(), 0); });
+
+function togglePause(force) {
+  if (!g || g.over) return;
+  g.paused = force !== undefined ? force : !g.paused;
+  $("pauseCard").hidden = !g.paused;
+  if (g.paused) { g.pausedAt = performance.now(); }
+  else { const gap = performance.now() - (g.pausedAt || performance.now()); g.start += gap; g.freezeUntil += gap; g.last = performance.now(); input.focus(); }
+}
+$("pauseBtn").onclick = () => togglePause();
+$("resumeBtn").onclick = () => togglePause(false);
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
+function toMenu() { if (g) { g.over = true; wordsEl.innerHTML = ""; } ["pauseCard", "overCard"].forEach(id => $(id).hidden = true); $("startCard").hidden = false; showBest(); $("startBtn").focus(); }
+$("quitBtn").onclick = toMenu; $("menuBtn").onclick = toMenu;
+$("startBtn").onclick = newGame; $("againBtn").onclick = newGame;
+
+function gameOver() {
+  g.over = true;
+  cancelAnimationFrame(raf);
+  input.blur(); input.value = ""; input.className = "";
+  const acc = g.keys ? Math.round(g.good / g.keys * 100) : 0, speedNow = wpm();
+  const prev = store.get(bestKey()), record = !prev || g.score > prev.score;
+  if (record && g.score > 0) store.set(bestKey(), { score: g.score, wpm: speedNow, level: g.level });
+  $("oScore").textContent = g.score; $("oWpm").textContent = speedNow; $("oAcc").textContent = acc + "%";
+  $("oWords").textContent = g.done; $("oLevel").textContent = g.level; $("oCombo").textContent = g.bestCombo;
+  $("overTitle").textContent = record && g.score > 0 ? "Nee kidu aada monne! 🏆" : "Veedu mungi! 🌊";
+  $("overSub").textContent = record && g.score > 0 ? (prev ? `Pudhiya best! Pazhaya record ${prev.score} aayirunnu.` : "Aadyathe record set aayi!") :
+    `Best: ${prev ? prev.score : 0}. ` + (acc < 85 ? "Speed kurachu, accuracy kootti nokku." : "Kurachu koodi — record thakarkkaam!");
+  const missed = g.missed.slice(-12);
+  $("missedBox").hidden = !missed.length;
+  $("missed").innerHTML = "";
+  for (const m of missed) { const s = document.createElement("span"); s.textContent = m; $("missed").appendChild(s); }
+  $("overCard").hidden = false;
+  if (record && g.score > 0) { sfx.best(); confetti(); } else sfx.over();
+  $("againBtn").focus();
+}
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = $("confetti"), ctx = c.getContext("2d"), W = c.width = c.offsetWidth, H = c.height = c.offsetHeight;
+  const cols = ["#ffc233", "#3fd0c9", "#ff6b6b", "#8be08b", "#ffffff"];
+  const ps = Array.from({ length: 140 }, () => ({ x: Math.random() * W, y: -Math.random() * H * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const end = performance.now() + 3200;
+  (function f(t) {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += .03; p.r += .1; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+    if (t < end && !$("overCard").hidden) requestAnimationFrame(f); else ctx.clearRect(0, 0, W, H);
+  })(performance.now());
+}
+}
+</script>
+</body>
+</html>
