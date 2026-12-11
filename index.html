@@ -58,6 +58,9 @@ h1 span{color:var(--mango)}
 .word.gold{border-color:var(--mango);background:rgba(70,50,0,.75)}
 .word.gold::before{content:"☀️"}
 .word.bolt::before{content:"⚡"}
+.word.fire{border-color:var(--bad);background:rgba(80,10,10,.75)}
+.word.fire::before{content:"🔥"}
+.chip.opp{margin-left:auto}
 .word.target{border-color:var(--mango);box-shadow:0 0 0 2px rgba(255,194,51,.35)}
 .word b{color:var(--mango);font-weight:800}
 .pop{position:absolute;pointer-events:none;font-weight:800;color:var(--mango);font-size:20px;transform:translate(-50%,-50%);animation:pop .8s ease-out forwards;text-shadow:0 2px 6px rgba(0,0,0,.6)}
@@ -115,6 +118,7 @@ h1 span{color:var(--mango)}
         <span class="chip">WPM <strong id="hWpm">0</strong></span>
         <span class="chip">Combo <strong id="hCombo">×1</strong></span>
         <span class="chip drops" id="hWater" title="Vellam">🏠🏠🏠🏠🏠</span>
+        <span class="chip opp" id="hOpp" hidden></span>
       </div>
       <div id="words"></div>
     </div>
@@ -152,6 +156,26 @@ h1 span{color:var(--mango)}
 .missed span{border:1px dashed var(--line);border-radius:999px;padding:0 10px;font-size:15px}
 .best{font-size:14px;color:var(--muted);margin-top:10px}
 .overlay[hidden],[hidden]{display:none!important}
+.online{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);text-align:left}
+.online h3{margin:0 0 6px;font-size:18px}
+.online input,.codein{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;margin-top:8px}
+.row .codein{text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:700}
+.btn2{height:44px;border-radius:10px;border:1px solid var(--mango);background:transparent;color:var(--mango);font-weight:700;padding:0 14px;cursor:pointer;white-space:nowrap}
+.btn2.solid{background:var(--mango);color:#2a1c00}
+.btn2:disabled{opacity:.5;cursor:default}
+.netmsg{min-height:20px;margin:8px 0 0;font-size:14px;color:var(--bad)}
+.netmsg.ok{color:var(--muted)}
+.code{font-size:56px;font-weight:800;letter-spacing:10px;color:var(--mango);line-height:1.1;margin:2px 0 6px}
+.share{background:rgba(255,194,51,.1);border-radius:12px;padding:8px 12px;font-size:14px;margin:8px 0;overflow-wrap:anywhere}
+.plist{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.plist span{border:1px solid var(--line);border-radius:999px;padding:2px 12px}
+.plist span.empty{border-style:dashed;color:var(--muted)}
+.versus{width:100%;border-collapse:collapse;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.versus th,.versus td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+.versus th:first-child,.versus td:first-child{text-align:left;color:var(--muted);font-weight:400}
+.versus th{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em}
+.versus .win{color:var(--mango)}
 #confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:11}
 </style>
     <div class="overlay" id="startCard">
@@ -172,6 +196,27 @@ h1 span{color:var(--mango)}
         </div>
         <button class="go" id="startBtn">Start ☔</button>
         <div class="best" id="bestLine"></div>
+        <div class="online">
+          <h3>👥 Online 2 player race</h3>
+          <input id="pname" maxlength="16" placeholder="Ningalude peru" autocomplete="nickname" aria-label="Your name">
+          <div class="row">
+            <button class="btn2 solid" id="createBtn">Room undaakku</button>
+            <input class="codein" id="codeIn" maxlength="4" placeholder="CODE" aria-label="Room code" autocapitalize="characters">
+            <button class="btn2" id="joinBtn">Join</button>
+          </div>
+          <p class="netmsg" id="netMsg" role="alert"></p>
+        </div>
+      </div>
+    </div>
+    <div class="overlay" id="roomCard" hidden>
+      <div class="card">
+        <p style="margin:0">Room code</p>
+        <div class="code" id="roomCode">----</div>
+        <div class="share">Friend ee link open cheythu "Online"-il code type cheyyatte:<br><strong id="shareUrl"></strong></div>
+        <div class="plist" id="plist"></div>
+        <p id="roomInfo"></p>
+        <button class="go" id="raceBtn" hidden>Race thudangaam 🏁</button>
+        <button class="ghost" id="cancelBtn">Cancel</button>
       </div>
     </div>
     <div class="overlay" id="pauseCard" hidden>
@@ -187,7 +232,8 @@ h1 span{color:var(--mango)}
       <div class="card">
         <h2 id="overTitle">Veedu mungi! 🌊</h2>
         <p id="overSub"></p>
-        <div class="stats">
+        <table class="versus" id="versus" hidden></table>
+        <div class="stats" id="soloStats">
           <div class="stat"><b id="oScore">0</b><span>Score</span></div>
           <div class="stat"><b id="oWpm">0</b><span>WPM</span></div>
           <div class="stat"><b id="oAcc">0%</b><span>Accuracy</span></div>
@@ -197,6 +243,7 @@ h1 span{color:var(--mango)}
         </div>
         <div id="missedBox"><div class="label" style="text-align:center">Ee vaakkukal onnu koodi practice cheyyu:</div><div class="missed" id="missed"></div></div>
         <button class="go" id="againBtn">Veendum kalikkaam</button>
+        <button class="ghost" id="roomBtn" hidden>Room-il pudhiya opponent-ne kaathirikkaam</button>
         <button class="ghost" id="menuBtn">Menu</button>
       </div>
     </div>
@@ -265,15 +312,24 @@ showBest();
 
 /* game */
 const field = $("field"), wordsEl = $("words"), input = $("typed");
-function newGame() {
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const OVERLAYS = ["startCard", "pauseCard", "overCard", "roomCard"];
+/* opts.online = { seed, opp } for a race; solo when absent */
+function newGame(opts = {}) {
   wordsEl.innerHTML = "";
+  const online = opts.online || null;
   g = { words: [], score: 0, level: 1, done: 0, water: 0, combo: 0, bestCombo: 0, keys: 0, good: 0, chars: 0,
         start: performance.now(), last: performance.now(), spawnIn: 600, freezeUntil: 0, paused: false, over: false,
-        missed: [], recent: [] };
+        missed: [], recent: [], online, rnd: online ? mulberry32(online.seed) : Math.random };
   input.value = ""; input.className = "";
   hud(); setWater();
-  ["startCard", "pauseCard", "overCard"].forEach(id => $(id).hidden = true);
-  store.set("vm-opts", { mode, speed });
+  OVERLAYS.forEach(id => $(id).hidden = true);
+  $("hOpp").hidden = !online; $("pauseBtn").hidden = !!online;
+  if (online) paintOpp({ score: 0, water: 0 });
+  else store.set("vm-opts", { mode, speed });
   input.focus();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
@@ -282,20 +338,20 @@ function pickWord() {
   let pool = WORDS[mode].filter(w => w.length <= maxLen);
   if (pool.length < 25) pool = WORDS[mode];
   for (let i = 0; i < 12; i++) {
-    const w = pool[Math.floor(Math.random() * pool.length)];
+    const w = pool[Math.floor(g.rnd() * pool.length)];
     if (!g.recent.includes(w) && !g.words.some(x => x.text === w || x.text[0] === w[0])) { g.recent = [w, ...g.recent].slice(0, 20); return w; }
   }
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(g.rnd() * pool.length)];
 }
-function spawn() {
+function spawn(force) {
   const text = pickWord(), el = document.createElement("span");
-  const r = Math.random(), kind = g.level > 1 && r < .06 ? "gold" : g.level > 2 && r < .1 ? "bolt" : "";
+  const r = g.rnd(), kind = force || (g.level > 1 && r < .06 ? "gold" : g.level > 2 && r < .1 ? "bolt" : "");
   el.className = "word " + kind;
   el.textContent = text;
   wordsEl.appendChild(el);
   const W = field.clientWidth, w = el.offsetWidth;
   const base = SPEED[speed].v * (1 + (g.level - 1) * .13);
-  const word = { text, el, kind, x: 8 + Math.random() * Math.max(0, W - w - 16), y: document.querySelector(".hud").offsetHeight + 16, v: base * (.85 + Math.random() * .3) };
+  const word = { text, el, kind, x: 8 + g.rnd() * Math.max(0, W - w - 16), y: document.querySelector(".hud").offsetHeight + 16, v: base * (.85 + g.rnd() * .3) };
   el.style.transform = `translate(${word.x}px,${word.y}px)`;
   g.words.push(word);
 }
@@ -316,7 +372,7 @@ function loop(t) {
     const frozen = t < g.freezeUntil;
     field.classList.toggle("freeze", frozen);
     g.spawnIn -= dt * 1000;
-    if (g.spawnIn <= 0) { spawn(); g.spawnIn = SPEED[speed].gap * Math.pow(.9, g.level - 1) * (.8 + Math.random() * .4); }
+    if (g.spawnIn <= 0) { spawn(); g.spawnIn = SPEED[speed].gap * Math.pow(.9, g.level - 1) * (.8 + g.rnd() * .4); }
     const line = waterLine();
     for (const w of [...g.words]) {
       w.y += w.v * dt * (frozen ? .25 : 1);
@@ -340,7 +396,7 @@ function miss(w) {
   g.water++; g.combo = 0;
   fx("splash", w.x + w.el.offsetWidth / 2, waterLine());
   sfx.splash(); setWater(); hud(); match();
-  if (g.water >= MAX_WATER) gameOver();
+  if (g.water >= MAX_WATER) gameOver(); else progress();
 }
 function banner(text) { const b = document.createElement("div"); b.className = "banner"; b.textContent = text; field.appendChild(b); setTimeout(() => b.remove(), 1600); }
 function hit(w) {
@@ -353,7 +409,18 @@ function hit(w) {
   if (w.kind === "gold" && g.water > 0) { g.water--; setWater(); sfx.power(); banner("☀️ Veyil vannu — vellam irangi!"); }
   if (w.kind === "bolt") { sfx.power(); g.freezeUntil = performance.now() + 4000; banner("⚡ Slow motion!"); }
   if (g.done % 10 === 0) { g.level++; sfx.level(); banner(`Level ${g.level} — mazha koodunnu!`); }
-  hud();
+  if (g.online && g.combo % 5 === 0) { net.send({ type: "attack", n: g.combo >= 15 ? 3 : 2 }); fx("pop", cx, cy - 30, `🔥 ${g.online.opp}-nu vaakku ayachu!`); }
+  hud(); progress();
+}
+function stats() {
+  return { score: g.score, level: g.level, water: g.water, combo: g.combo, wpm: wpm(), done: g.done,
+           acc: g.keys ? Math.round(g.good / g.keys * 100) : 100 };
+}
+function progress() { if (g.online && !g.over) net.send({ type: "progress", ...stats() }); }
+function paintOpp(o) {
+  $("hOpp").textContent = "";
+  const b = document.createElement("strong"); b.textContent = o.score;
+  $("hOpp").append(`${g.online.opp} `, b, " " + "🏠".repeat(MAX_WATER - o.water) + "🌊".repeat(o.water));
 }
 /* the input decides the target: the lowest word that starts with what you typed */
 function match() {
@@ -387,7 +454,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && document.a
 field.addEventListener("pointerdown", () => { if (g && !g.paused && !g.over) setTimeout(() => input.focus(), 0); });
 
 function togglePause(force) {
-  if (!g || g.over) return;
+  if (!g || g.over || g.online) return;
   g.paused = force !== undefined ? force : !g.paused;
   $("pauseCard").hidden = !g.paused;
   if (g.paused) { g.pausedAt = performance.now(); }
@@ -396,14 +463,26 @@ function togglePause(force) {
 $("pauseBtn").onclick = () => togglePause();
 $("resumeBtn").onclick = () => togglePause(false);
 document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
-function toMenu() { if (g) { g.over = true; wordsEl.innerHTML = ""; } ["pauseCard", "overCard"].forEach(id => $(id).hidden = true); $("startCard").hidden = false; showBest(); $("startBtn").focus(); }
+function toMenu() {
+  if (g) { g.over = true; wordsEl.innerHTML = ""; }
+  if (net.ws) net.leave();
+  OVERLAYS.forEach(id => $(id).hidden = true); $("startCard").hidden = false; showBest(); $("startBtn").focus();
+}
 $("quitBtn").onclick = toMenu; $("menuBtn").onclick = toMenu;
-$("startBtn").onclick = newGame; $("againBtn").onclick = newGame;
+$("startBtn").onclick = () => newGame(); $("againBtn").onclick = () => (g && g.online ? rematch() : newGame());
 
 function gameOver() {
   g.over = true;
   cancelAnimationFrame(raf);
   input.blur(); input.value = ""; input.className = "";
+  if (g.online) {
+    net.send({ type: "dead", ...stats() });
+    showRaceCard("Veedu mungi! 🌊", "Result kaathirikkunnu…", null);
+    sfx.over();
+    return;
+  }
+  $("versus").hidden = true; $("soloStats").hidden = false; $("roomBtn").hidden = true;
+  $("againBtn").hidden = false; $("againBtn").disabled = false; $("againBtn").textContent = "Veendum kalikkaam";
   const acc = g.keys ? Math.round(g.good / g.keys * 100) : 0, speedNow = wpm();
   const prev = store.get(bestKey()), record = !prev || g.score > prev.score;
   if (record && g.score > 0) store.set(bestKey(), { score: g.score, wpm: speedNow, level: g.level });
@@ -420,6 +499,160 @@ function gameOver() {
   if (record && g.score > 0) { sfx.best(); confetti(); } else sfx.over();
   $("againBtn").focus();
 }
+/* ---------- online 2 player race ---------- */
+const LOCALHOST = ["localhost", "127.0.0.1"].includes(location.hostname);
+const SAME = LOCALHOST || /(workers\.dev|onrender\.com)$/.test(location.hostname);
+const HOSTED = SAME || /github\.io$/.test(location.hostname);
+const WS_URL = SAME ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/` : "wss://vaakku-mazha.sarovarlearner.workers.dev/";
+const SHARE_URL = HOSTED && !LOCALHOST ? location.origin + location.pathname : "https://sarovarks.github.io/vaakku-mazha/";
+const MODE_LABEL = { daily: "Daily English", tech: "Tech / .NET", mix: "Mix" };
+const SPEED_LABEL = { easy: "🌦️ Chaattal", medium: "🌧️ Mazha", hard: "⛈️ Perumazha" };
+const net = {
+  ws: null, me: "", opp: "", wake: 0, oppLeft: false, countdown: 0,
+  send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); },
+  close() {
+    clearTimeout(this.wake); clearTimeout(this.countdown);
+    if (this.ws) { this.ws.onclose = null; this.ws.onmessage = null; try { this.ws.close(); } catch (e) {} this.ws = null; }
+  },
+  leave() { this.send({ type: "leave" }); this.close(); },
+};
+function netMsg(text, calm) { $("netMsg").textContent = text; $("netMsg").className = "netmsg" + (calm ? " ok" : ""); }
+$("pname").value = store.get("vm-name") || "";
+function playerName() {
+  const n = $("pname").value.trim();
+  if (!n) { netMsg("Aadyam ningalude peru type cheyyu."); $("pname").focus(); return null; }
+  store.set("vm-name", n);
+  if (!HOSTED) { netMsg(`Online kalikkaan ee link browser-il open cheyyu: ${SHARE_URL}`); return null; }
+  return n;
+}
+function connect(first) {
+  net.close();
+  const t0 = Date.now();
+  netMsg("Server-il connect cheyyunnu…", true);
+  (function attempt() {
+    let opened = false;
+    const ws = new WebSocket(WS_URL);
+    net.ws = ws;
+    ws.onopen = () => { opened = true; ws.send(JSON.stringify(first)); };
+    ws.onmessage = e => onNet(JSON.parse(e.data));
+    ws.onclose = () => {
+      if (net.ws !== ws) return;
+      net.ws = null;
+      if (!opened) {
+        const secs = Math.round((Date.now() - t0) / 1000);
+        if (secs > 75) return netMsg("Server-il ethaan pattiyilla. Net check cheythu veendum try cheyyu.");
+        netMsg(`Server unarunnu… ${secs} sec (aadyathe vattam 30–50 sec edukkum)`, true);
+        net.wake = setTimeout(attempt, 3000);
+        return;
+      }
+      lostConnection();
+    };
+  })();
+}
+function lostConnection() {
+  if (g && g.online && !g.over) {
+    g.over = true; cancelAnimationFrame(raf); input.blur();
+    showRaceCard("Connection pooyi 😕", "Race nirthi. Menu-il poyi veendum room undaakku.", null);
+  } else if (!$("roomCard").hidden) { toMenu(); netMsg("Server connection pooyi. Veendum try cheyyu."); }
+  else if (g && g.online) { $("againBtn").hidden = true; $("overSub").textContent += " (Connection pooyi)"; }
+}
+$("createBtn").onclick = () => { const n = playerName(); if (n) connect({ type: "create", name: n, mode, speed }); };
+$("joinBtn").onclick = () => {
+  const n = playerName(); if (!n) return;
+  const code = $("codeIn").value.trim().toUpperCase();
+  if (code.length !== 4) { netMsg("4 akshara room code type cheyyu."); $("codeIn").focus(); return; }
+  connect({ type: "join", name: n, code });
+};
+$("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") $("joinBtn").click(); });
+$("raceBtn").onclick = () => net.send({ type: "start" });
+$("cancelBtn").onclick = toMenu;
+$("roomBtn").onclick = () => { net.oppLeft = false; net.send({ type: "lobby_req" }); };
+
+function onNet(m) {
+  switch (m.type) {
+    case "welcome": net.me = m.you; netMsg("", true); break;
+    case "lobby": showRoom(m); break;
+    case "start": countdown(m); break;
+    case "opp": if (g && g.online && !g.over) paintOpp(m); break;
+    case "attack":
+      if (g && g.online && !g.over) {
+        for (let i = 0; i < m.n; i++) setTimeout(() => { if (g && !g.over) spawn("fire"); }, i * 350);
+        banner(`🔥 ${m.from} ${m.n} vaakku ayachu!`); sfx.wrong();
+      }
+      break;
+    case "result": onResult(m); break;
+    case "rematch_wait":
+      $("overSub").textContent = m.ready.includes(net.me) ? `${net.opp}-ne kaathirikkunnu…` : `${net.opp} rematch-inu ready! Rematch amarthu.`;
+      break;
+    case "opponent_left":
+      net.oppLeft = true;
+      $("againBtn").hidden = true; $("roomBtn").hidden = false;
+      if (!$("overCard").hidden && !/poyi/.test($("overSub").textContent)) $("overSub").textContent += ` ${m.name} poyi.`;
+      break;
+    case "error":
+      if (!$("roomCard").hidden) $("roomInfo").textContent = m.message;
+      else { netMsg(m.message); net.close(); }
+      break;
+  }
+}
+function showRoom(m) {
+  if (g && !g.over) { g.over = true; cancelAnimationFrame(raf); wordsEl.innerHTML = ""; }
+  OVERLAYS.forEach(id => $(id).hidden = id !== "roomCard");
+  $("roomCode").textContent = m.code;
+  $("shareUrl").textContent = SHARE_URL;
+  $("plist").innerHTML = "";
+  m.players.forEach(n => { const s = document.createElement("span"); s.textContent = (n === m.host ? "👑 " : "") + n + (n === m.you ? " (you)" : ""); $("plist").appendChild(s); });
+  if (m.players.length < 2) { const s = document.createElement("span"); s.className = "empty"; s.textContent = "+ opponent"; $("plist").appendChild(s); }
+  const host = m.you === m.host, ready = m.players.length === 2;
+  $("raceBtn").hidden = !host; $("raceBtn").disabled = !ready;
+  $("roomInfo").textContent = `${MODE_LABEL[m.mode]} · ${SPEED_LABEL[m.speed]} — ` +
+    (host ? (ready ? "Ready aanel race thudangu!" : "Friend join cheyyaan kaathirikkunnu…") : `${m.host} start cheyyaan kaathirikkunnu…`);
+}
+function countdown(m) {
+  clearTimeout(net.countdown);
+  if (g) { g.over = true; cancelAnimationFrame(raf); }
+  wordsEl.innerHTML = ""; OVERLAYS.forEach(id => $(id).hidden = true); $("hOpp").hidden = true;
+  mode = m.mode; speed = m.speed; pick("modeOpts", "mode", mode); pick("speedOpts", "speed", speed);
+  net.opp = m.players.find(n => n !== net.me) || "Opponent"; net.oppLeft = false;
+  const steps = ["3", "2", "1", "Mazha! ☔"];
+  (function step(i) {
+    if (i < steps.length) { banner(steps[i]); tone(i < 3 ? 520 : 880, .15); net.countdown = setTimeout(() => step(i + 1), 800); return; }
+    newGame({ online: { seed: m.seed, opp: net.opp } });
+  })(0);
+}
+function onResult(m) {
+  if (!g || !g.online) return;
+  if (!g.over) { g.over = true; cancelAnimationFrame(raf); input.blur(); input.value = ""; }
+  const won = m.winner === net.me, rec = store.get("vm-race") || { w: 0, l: 0 };
+  rec[won ? "w" : "l"]++; store.set("vm-race", rec);
+  const why = m.reason === "left" ? `${m.loser} race vittu poyi.` :
+    won ? `${m.loser}-nte veedu aadyam mungi! 🌊` : "Ningalude veedu aadyam mungi. Rematch-il thirichadikkaam!";
+  showRaceCard(won ? "Nee kidu aada monne! 🏆" : `${m.winner} jayichu 😅`, `${why} Race record: ${rec.w} jayam · ${rec.l} tholvi`, m);
+  if (won) { sfx.best(); confetti(); } else sfx.over();
+}
+function showRaceCard(title, sub, r) {
+  $("overTitle").textContent = title; $("overSub").textContent = sub;
+  $("soloStats").hidden = true;
+  const missed = g.missed.slice(-12);
+  $("missedBox").hidden = !missed.length; $("missed").innerHTML = "";
+  for (const w of missed) { const s = document.createElement("span"); s.textContent = w; $("missed").appendChild(s); }
+  const v = $("versus");
+  v.hidden = !r;
+  if (r) {
+    const mine = stats(), theirs = r.stats[net.opp] || {};
+    const rows = [["Score", "score"], ["WPM", "wpm"], ["Words", "done"], ["Level", "level"], ["Accuracy", "acc", "%"]];
+    v.innerHTML = `<tr><th></th><th>${esc(net.me)} (you)</th><th>${esc(net.opp)}</th></tr>` + rows.map(([l, k, u = ""]) => {
+      const a = mine[k] ?? 0, b = theirs[k] ?? 0;
+      return `<tr><td>${l}</td><td class="${a > b ? "win" : ""}">${a}${u}</td><td class="${b > a ? "win" : ""}">${b}${u}</td></tr>`;
+    }).join("");
+  }
+  $("againBtn").hidden = !r || net.oppLeft; $("againBtn").disabled = false; $("againBtn").textContent = "Rematch 🔁";
+  $("roomBtn").hidden = !(r && net.oppLeft);
+  $("overCard").hidden = false;
+}
+function rematch() { net.send({ type: "rematch" }); $("againBtn").disabled = true; $("againBtn").textContent = `${net.opp}-ne kaathirikkunnu…`; }
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 function confetti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const c = $("confetti"), ctx = c.getContext("2d"), W = c.width = c.offsetWidth, H = c.height = c.offsetHeight;
