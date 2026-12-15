@@ -19,7 +19,7 @@ from websockets.http11 import Response
 PORT = int(os.environ.get("PORT", 8765))
 PAGE = Path(__file__).with_name("index.html")
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # no 0/O, 1/I/L look-alikes
-MODES = ("daily", "tech", "mix")
+MODES = ("sentence", "daily", "tech", "mix")
 SPEEDS = ("easy", "medium", "hard")
 MAX_PLAYERS = 2
 ROOMS = {}
