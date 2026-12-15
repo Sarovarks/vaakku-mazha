@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import random
+import time
 from http import HTTPStatus
 from pathlib import Path
 
@@ -176,6 +177,22 @@ async def handler(ws):
                 n = msg.get("n") if isinstance(msg.get("n"), int) else 2
                 if p:
                     await broadcast(room, {"type": "attack", "from": p["name"], "n": max(1, min(3, n))}, skip=ws)
+
+            elif kind == "board" and room.playing and not room.over:
+                p = room.by_ws(ws)
+                now = time.monotonic()
+                if p and now - p.get("board_at", 0) > 0.15:     # live view of the words on screen
+                    p["board_at"] = now
+                    out = []
+                    for item in (msg.get("w") if isinstance(msg.get("w"), list) else [])[:24]:
+                        if isinstance(item, list) and len(item) == 5 and isinstance(item[0], str):
+                            try:
+                                out.append([item[0][:24], max(0.0, min(1.2, float(item[1]))), max(0.0, min(1.2, float(item[2]))),
+                                            item[3] if item[3] in ("", "gold", "slow", "ice", "fire") else "",
+                                            max(0, min(24, int(item[4])))])
+                            except (TypeError, ValueError):
+                                pass
+                    await broadcast(room, {"type": "opp_board", "w": out}, skip=ws)
 
             elif kind == "dead" and room.playing and not room.over:
                 p = room.by_ws(ws)

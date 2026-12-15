@@ -80,6 +80,37 @@ h1 span{color:var(--mango)}
 .word.fire{border-color:var(--bad);background:rgba(80,10,10,.75)}
 .word.fire::before{content:"🔥"}
 .chip.opp{margin-left:auto}
+.game{display:grid;grid-template-columns:minmax(0,1fr)}
+.mine{min-width:0;display:flex;flex-direction:column}
+.oppside{display:none}
+body.racing main{max-width:1240px}
+@media (min-width:900px){
+  body.racing .game{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+  body.racing .oppside:not([hidden]){display:flex;flex-direction:column;border-left:3px solid #7fd3ff}
+}
+.opphead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);font-weight:800;border-bottom:1px solid var(--line)}
+.opphead span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#7fd3ff}
+.opphead .live{font-size:12px;font-weight:600;color:#7fe0a0;white-space:nowrap}
+.oppfield{position:relative;flex:1;min-height:300px;background:linear-gradient(#06161b,var(--sky1) 45%,var(--sky2));overflow:hidden}
+.ow{position:absolute;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;color:#eafcff;background:rgba(9,40,48,.72);border:1px solid rgba(160,220,228,.3);white-space:nowrap;transition:top .32s linear,left .32s linear;z-index:2}
+.ow b{color:#7fd3ff;font-weight:800}
+.ow.fire{border-color:var(--bad)} .ow.gold{border-color:var(--mango)} .ow.slow{border-color:#7fe0a0} .ow.ice{border-color:#9be7ff}
+.oppstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;background:var(--panel);border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--muted)}
+.oppstats b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:0 0 10px;padding:8px 14px 10px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.vs .side{display:flex;flex-direction:column;min-width:0}
+.vs .side.r{text-align:right}
+.vs .nm{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs .sc{font-size:28px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.vs .me .sc{color:var(--mango)}
+.vs .them .sc{color:#7fd3ff}
+.vs .hs{font-size:12px;letter-spacing:1px}
+.vs .mid{text-align:center;font-size:13px;color:var(--muted);line-height:1.2}
+.vs .mid strong{display:block;font-size:18px;color:var(--ink)}
+.vs .bar{grid-column:1/-1;height:10px;border-radius:999px;background:#7fd3ff;overflow:hidden}
+.vs .bar i{display:block;height:100%;width:50%;background:var(--mango);transition:width .4s}
+.vs.flash{animation:vsflash .8s}
+@keyframes vsflash{30%{box-shadow:0 0 0 4px var(--mango)}}
 .word.target{border-color:var(--mango);box-shadow:0 0 0 2px rgba(255,194,51,.35)}
 .word b{color:var(--mango);font-weight:800}
 .pop{position:absolute;pointer-events:none;font-weight:800;color:var(--mango);font-size:20px;transform:translate(-50%,-50%);animation:pop .8s ease-out forwards;text-shadow:0 2px 6px rgba(0,0,0,.6)}
@@ -94,7 +125,14 @@ h1 span{color:var(--mango)}
 .shake{animation:shake .25s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 </style>
+  <div class="vs" id="vsBar" hidden>
+    <div class="side me"><span class="nm" id="vsMeName">You</span><span class="sc" id="vsMeScore">0</span><span class="hs" id="vsMeHouses"></span></div>
+    <div class="mid"><strong>VS</strong><span id="vsLead">Samam</span></div>
+    <div class="side r them"><span class="nm" id="vsOppName">Opponent</span><span class="sc" id="vsOppScore">0</span><span class="hs" id="vsOppHouses"></span></div>
+    <div class="bar"><i id="vsFill"></i></div>
+  </div>
   <section class="game">
+    <div class="mine">
     <div class="field" id="field">
       <div class="rain"></div>
       <svg class="scene" viewBox="0 0 800 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -155,6 +193,14 @@ h1 span{color:var(--mango)}
       <input id="typed" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Ivide type cheyyu…" aria-label="Type the falling word">
       <span class="hint">Esc = pause · Enter = clear</span>
     </div>
+    </div>
+    <aside class="oppside" id="oppSide" hidden aria-label="Opponent's game">
+      <div class="opphead"><span id="oppName">Opponent</span><span class="live">● live</span></div>
+      <div class="oppfield" id="oppField"><div id="oppWords"></div></div>
+      <div class="oppstats">
+        <div><b id="opScore">0</b>Score</div><div><b id="opWpm">0</b>WPM</div><div><b id="opCombo">0</b>Combo</div><div><b id="opLevel">1</b>Level</div>
+      </div>
+    </aside>
 
 <style>
 .overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:flex-start;justify-content:center;padding:14px;background:rgba(4,18,22,.72);backdrop-filter:blur(3px);overflow:auto}
@@ -354,8 +400,10 @@ function newGame(opts = {}) {
   input.value = ""; input.className = "";
   hud(); setWater();
   OVERLAYS.forEach(id => $(id).hidden = true);
-  $("hOpp").hidden = !online; $("pauseBtn").hidden = !!online;
-  if (online) paintOpp({ score: 0, water: 0 });
+  $("hOpp").hidden = true; $("pauseBtn").hidden = !!online;
+  document.body.classList.toggle("racing", !!online);
+  $("vsBar").hidden = !online; $("oppSide").hidden = !online;
+  if (online) { g.lead = 0; g.leadAt = 0; buildOppField(); $("oppWords").innerHTML = ""; paintOpp({ score: 0, water: 0, combo: 0, wpm: 0, level: 1, done: 0 }); }
   else store.set("vm-opts2", { mode, speed });
   $("power").style.top = document.querySelector(".hud").offsetHeight + 14 + "px";
   renderStrip();
@@ -401,10 +449,11 @@ function spawn(force) {
   g.words.push(word);
 }
 function waterLine() { return field.clientHeight * (1 - (.08 + g.water * .075)); }
-function setWater() { $("water").style.height = (8 + g.water * 7.5) + "%"; $("hWater").textContent = "🏠".repeat(MAX_WATER - g.water) + "🌊".repeat(g.water); }
+function setWater() { $("water").style.height = (8 + g.water * 7.5) + "%"; $("hWater").textContent = houses(g.water); }
 function hud() {
   $("hScore").textContent = g.score; $("hLevel").textContent = g.level;
   $("hWpm").textContent = wpm(); $("hCombo").textContent = "×" + mult();
+  if (g.online) updateVs();
 }
 const mult = () => 1 + Math.min(4, Math.floor(g.combo / 5));
 function wpm() { const min = (performance.now() - g.start) / 60000; return min < .05 ? 0 : Math.round(g.chars / 5 / min); }
@@ -424,8 +473,10 @@ function loop(t) {
       w.y += w.v * dt * f;
       w.el.style.transform = `translate(${w.x}px,${w.y}px)`;
       if (w.y + w.el.offsetHeight > line) miss(w);
+      if (g.over) break;
     }
     if ((t | 0) % 500 < 20) hud();
+    if (g.online && t - (g.boardAt || 0) > 280) { g.boardAt = t; sendBoard(); }
   }
   raf = requestAnimationFrame(loop);
 }
@@ -485,6 +536,7 @@ function fx(cls, x, y, text) {
   field.appendChild(el); setTimeout(() => el.remove(), 900);
 }
 function miss(w) {
+  if (g.over) return;
   remove(w);
   if (!g.missed.includes(w.text)) g.missed.push(w.text);
   sentMark(w, false);
@@ -514,10 +566,63 @@ function stats() {
            acc: g.keys ? Math.round(g.good / g.keys * 100) : 100 };
 }
 function progress() { if (g.online && !g.over) net.send({ type: "progress", ...stats() }); }
+const houses = n => "🏠".repeat(Math.max(0, MAX_WATER - n)) + "🌊".repeat(Math.min(MAX_WATER, n));
 function paintOpp(o) {
-  $("hOpp").textContent = "";
-  const b = document.createElement("strong"); b.textContent = o.score;
-  $("hOpp").append(`${g.online.opp} `, b, " " + "🏠".repeat(MAX_WATER - o.water) + "🌊".repeat(o.water));
+  g.online.oppStats = Object.assign(g.online.oppStats || {}, o);
+  const st = g.online.oppStats;
+  $("oppName").textContent = g.online.opp;
+  $("opScore").textContent = st.score; $("opWpm").textContent = st.wpm || 0;
+  $("opCombo").textContent = st.combo || 0; $("opLevel").textContent = st.level || 1;
+  const ow = $("oppField").querySelector(".water");
+  if (ow) ow.style.height = (8 + (st.water || 0) * 7.5) + "%";
+  updateVs();
+}
+function buildOppField() {
+  const f = $("oppField");
+  if (f.querySelector(".scene")) return;
+  f.prepend(document.querySelector("#field .scene").cloneNode(true));
+  const w = document.createElement("div"); w.className = "water"; f.appendChild(w);
+}
+/* the opponent's live words, a few times a second */
+function renderOppBoard(list) {
+  const box = $("oppWords");
+  if (!box.offsetParent) return;                 // split view hidden (phone)
+  const old = new Map([...box.children].map(e => [e.dataset.k, e])), keep = new Set(), seen = {};
+  for (const [t, x, y, kind, p] of list) {
+    const n = seen[t] = (seen[t] || 0) + 1, key = t + "#" + n;
+    let el = old.get(key);
+    if (!el) { el = document.createElement("span"); el.dataset.k = key; el.style.top = y * 100 + "%"; box.appendChild(el); }
+    el.className = "ow " + kind;
+    el.style.left = Math.min(x * 100, 78) + "%"; el.style.top = y * 100 + "%";
+    el.textContent = "";
+    if (p) { const b = document.createElement("b"); b.textContent = t.slice(0, p); el.append(b, t.slice(p)); } else el.textContent = t;
+    keep.add(key);
+  }
+  for (const [k, e] of old) if (!keep.has(k)) e.remove();
+}
+function sendBoard() {
+  const W = field.clientWidth, H = field.clientHeight, v = input.value.trim().toLowerCase();
+  let tgt = null;
+  if (v) for (const w of g.words) if (w.key.startsWith(v) && (!tgt || w.y > tgt.y)) tgt = w;
+  net.send({ type: "board", w: g.words.slice(0, 24).map(w => [w.text.slice(0, 24), +(w.x / W).toFixed(3), +(w.y / H).toFixed(3), w.kind || "", w === tgt ? v.length : 0]) });
+}
+function updateVs() {
+  if (!g || !g.online) return;
+  const o = g.online.oppStats || { score: 0, water: 0 }, me = g.score, total = me + o.score;
+  $("vsMeName").textContent = net.me + " (you)"; $("vsOppName").textContent = g.online.opp;
+  $("vsMeScore").textContent = me; $("vsOppScore").textContent = o.score;
+  $("vsMeHouses").textContent = houses(g.water); $("vsOppHouses").textContent = houses(o.water || 0);
+  $("vsFill").style.width = (total ? me / total * 100 : 50) + "%";
+  const lead = me > o.score ? 1 : me < o.score ? -1 : 0, diff = Math.abs(me - o.score);
+  $("vsLead").textContent = lead > 0 ? `Nee munnil +${diff} 👑` : lead < 0 ? `${g.online.opp} munnil +${diff}` : "Samam";
+  const now = performance.now();
+  if (lead && g.lead && lead !== g.lead && now - g.leadAt > 3000 && !g.over) {
+    g.leadAt = now;
+    banner(lead > 0 ? "Nee munnil keri! 🔥" : `${g.online.opp} overtake cheythu! 😱`);
+    lead > 0 ? sfx.level() : sfx.wrong();
+    $("vsBar").classList.remove("flash"); void $("vsBar").offsetWidth; $("vsBar").classList.add("flash");
+  }
+  if (lead) g.lead = lead;
 }
 /* the input decides the target: the lowest word that starts with what you typed */
 function match() {
@@ -562,6 +667,7 @@ $("resumeBtn").onclick = () => togglePause(false);
 document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
 function toMenu() {
   if (g) { g.over = true; wordsEl.innerHTML = ""; }
+  document.body.classList.remove("racing"); $("vsBar").hidden = true; $("oppSide").hidden = true;
   if (net.ws) net.leave();
   OVERLAYS.forEach(id => $(id).hidden = true); $("startCard").hidden = false; showBest(); $("startBtn").focus();
 }
@@ -668,6 +774,7 @@ function onNet(m) {
     case "lobby": showRoom(m); break;
     case "start": countdown(m); break;
     case "opp": if (g && g.online && !g.over) paintOpp(m); break;
+    case "opp_board": if (g && g.online && !g.over) renderOppBoard(m.w); break;
     case "attack":
       if (g && g.online && !g.over) {
         for (let i = 0; i < m.n; i++) setTimeout(() => { if (g && !g.over) spawn("fire"); }, i * 350);
