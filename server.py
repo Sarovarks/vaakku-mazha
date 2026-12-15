@@ -185,11 +185,12 @@ async def handler(ws):
                     p["board_at"] = now
                     out = []
                     for item in (msg.get("w") if isinstance(msg.get("w"), list) else [])[:24]:
-                        if isinstance(item, list) and len(item) == 5 and isinstance(item[0], str):
+                        if isinstance(item, list) and len(item) in (5, 6) and isinstance(item[0], str):
                             try:
                                 out.append([item[0][:24], max(0.0, min(1.2, float(item[1]))), max(0.0, min(1.2, float(item[2]))),
                                             item[3] if item[3] in ("", "gold", "slow", "ice", "fire") else "",
-                                            max(0, min(24, int(item[4])))])
+                                            max(0, min(24, int(item[4]))),
+                                            max(0.0, min(2.0, float(item[5]))) if len(item) == 6 else 0.0])
                             except (TypeError, ValueError):
                                 pass
                     await broadcast(room, {"type": "opp_board", "w": out}, skip=ws)

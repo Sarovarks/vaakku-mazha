@@ -92,7 +92,7 @@ body.racing main{max-width:1240px}
 .opphead span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#7fd3ff}
 .opphead .live{font-size:12px;font-weight:600;color:#7fe0a0;white-space:nowrap}
 .oppfield{position:relative;flex:1;min-height:300px;background:linear-gradient(#06161b,var(--sky1) 45%,var(--sky2));overflow:hidden}
-.ow{position:absolute;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;color:#eafcff;background:rgba(9,40,48,.72);border:1px solid rgba(160,220,228,.3);white-space:nowrap;transition:top .32s linear,left .32s linear;z-index:2}
+.ow{position:absolute;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;color:#eafcff;background:rgba(9,40,48,.72);border:1px solid rgba(160,220,228,.3);white-space:nowrap;z-index:2;will-change:top}
 .ow b{color:#7fd3ff;font-weight:800}
 .ow.fire{border-color:var(--bad)} .ow.gold{border-color:var(--mango)} .ow.slow{border-color:#7fe0a0} .ow.ice{border-color:#9be7ff}
 .oppstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;background:var(--panel);border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--muted)}
@@ -110,6 +110,11 @@ body.racing main{max-width:1240px}
 .vs .bar{grid-column:1/-1;height:10px;border-radius:999px;background:#7fd3ff;overflow:hidden}
 .vs .bar i{display:block;height:100%;width:50%;background:var(--mango);transition:width .4s}
 .vs.flash{animation:vsflash .8s}
+.vsmini{display:none;grid-column:1/-1;position:relative;height:88px;border-radius:10px;overflow:hidden;background:linear-gradient(#06161b,var(--sky1) 50%,var(--sky2));margin-top:2px}
+@media (max-width:899px){body.racing .vsmini{display:block}}
+.vsmini .ow{font-size:10px;padding:0 5px}
+.vsmini .tag{position:absolute;right:8px;top:3px;font-size:11px;color:#7fd3ff;z-index:3;white-space:nowrap}
+.live.slow,.vsmini .tag.slow{color:var(--bad)}
 @keyframes vsflash{30%{box-shadow:0 0 0 4px var(--mango)}}
 .word.target{border-color:var(--mango);box-shadow:0 0 0 2px rgba(255,194,51,.35)}
 .word b{color:var(--mango);font-weight:800}
@@ -130,6 +135,7 @@ body.racing main{max-width:1240px}
     <div class="mid"><strong>VS</strong><span id="vsLead">Samam</span></div>
     <div class="side r them"><span class="nm" id="vsOppName">Opponent</span><span class="sc" id="vsOppScore">0</span><span class="hs" id="vsOppHouses"></span></div>
     <div class="bar"><i id="vsFill"></i></div>
+    <div class="vsmini" id="vsMini" aria-hidden="true"><div id="oppMini"></div><div class="water" id="oppMiniWater"></div><span class="tag" id="vsMiniTag"></span></div>
   </div>
   <section class="game">
     <div class="mine">
@@ -195,7 +201,7 @@ body.racing main{max-width:1240px}
     </div>
     </div>
     <aside class="oppside" id="oppSide" hidden aria-label="Opponent's game">
-      <div class="opphead"><span id="oppName">Opponent</span><span class="live">● live</span></div>
+      <div class="opphead"><span id="oppName">Opponent</span><span class="live" id="oppLive">● live</span></div>
       <div class="oppfield" id="oppField"><div id="oppWords"></div></div>
       <div class="oppstats">
         <div><b id="opScore">0</b>Score</div><div><b id="opWpm">0</b>WPM</div><div><b id="opCombo">0</b>Combo</div><div><b id="opLevel">1</b>Level</div>
@@ -403,7 +409,7 @@ function newGame(opts = {}) {
   $("hOpp").hidden = true; $("pauseBtn").hidden = !!online;
   document.body.classList.toggle("racing", !!online);
   $("vsBar").hidden = !online; $("oppSide").hidden = !online;
-  if (online) { g.lead = 0; g.leadAt = 0; buildOppField(); $("oppWords").innerHTML = ""; paintOpp({ score: 0, water: 0, combo: 0, wpm: 0, level: 1, done: 0 }); }
+  if (online) { g.lead = 0; g.leadAt = 0; buildOppField(); resetOpp(); paintOpp({ score: 0, water: 0, combo: 0, wpm: 0, level: 1, done: 0 }); }
   else store.set("vm-opts2", { mode, speed });
   $("power").style.top = document.querySelector(".hud").offsetHeight + 14 + "px";
   renderStrip();
@@ -460,10 +466,18 @@ function wpm() { const min = (performance.now() - g.start) / 60000; return min <
 
 function loop(t) {
   if (!g || g.over) return;
-  const dt = Math.min(.05, (t - g.last) / 1000);
+  step(t);
+  raf = requestAnimationFrame(loop);
+}
+/* a race keeps going when the tab is in the background (rAF stops there) */
+setInterval(() => { if (document.hidden && g && g.online && !g.over) step(performance.now()); }, 250);
+function step(t) {
+  if (!g || g.over) return;
+  const dt = Math.min(g.online ? 1 : .05, Math.max(0, (t - g.last) / 1000));
   g.last = t;
   if (!g.paused) {
     const frozen = t < g.freezeUntil, slow = t < g.slowUntil, f = frozen ? 0 : slow ? .35 : 1;
+    g.speedF = f;
     field.classList.toggle("freeze", frozen); field.classList.toggle("slowmo", slow && !frozen);
     paintPower(t);
     g.spawnIn -= dt * 1000 * (frozen ? 0 : slow ? .5 : 1);
@@ -476,9 +490,8 @@ function loop(t) {
       if (g.over) break;
     }
     if ((t | 0) % 500 < 20) hud();
-    if (g.online && t - (g.boardAt || 0) > 280) { g.boardAt = t; sendBoard(); }
+    if (g.online && t - (g.boardAt || 0) > 200) { g.boardAt = t; sendBoard(); }
   }
-  raf = requestAnimationFrame(loop);
 }
 function paintPower(now) {
   const ice = now < g.freezeUntil, end = ice ? g.freezeUntil : g.slowUntil, on = now < end;
@@ -573,8 +586,9 @@ function paintOpp(o) {
   $("oppName").textContent = g.online.opp;
   $("opScore").textContent = st.score; $("opWpm").textContent = st.wpm || 0;
   $("opCombo").textContent = st.combo || 0; $("opLevel").textContent = st.level || 1;
-  const ow = $("oppField").querySelector(".water");
-  if (ow) ow.style.height = (8 + (st.water || 0) * 7.5) + "%";
+  const ow = $("oppField").querySelector(".water"), wh = (8 + (st.water || 0) * 7.5) + "%";
+  if (ow) ow.style.height = wh;
+  $("oppMiniWater").style.height = wh;
   updateVs();
 }
 function buildOppField() {
@@ -583,28 +597,57 @@ function buildOppField() {
   f.prepend(document.querySelector("#field .scene").cloneNode(true));
   const w = document.createElement("div"); w.className = "water"; f.appendChild(w);
 }
-/* the opponent's live words, a few times a second */
-function renderOppBoard(list) {
-  const box = $("oppWords");
-  if (!box.offsetParent) return;                 // split view hidden (phone)
-  const old = new Map([...box.children].map(e => [e.dataset.k, e])), keep = new Set(), seen = {};
-  for (const [t, x, y, kind, p] of list) {
+/* the opponent's live words: updates arrive ~5 times a second with each word's speed,
+   and this page keeps them falling smoothly in between */
+const WIDE = matchMedia("(min-width: 900px)");
+const opp = { words: new Map(), at: 0, box: null, raf: 0 };
+function resetOpp() {
+  for (const w of opp.words.values()) if (w.el) w.el.remove();
+  opp.words.clear(); opp.at = performance.now(); opp.box = null;
+  $("oppWords").innerHTML = ""; $("oppMini").innerHTML = "";
+  cancelAnimationFrame(opp.raf); opp.raf = requestAnimationFrame(oppFrame);
+}
+function onOppBoard(list) {
+  const now = performance.now(), seen = {}, keep = new Set();
+  for (const [t, x, y, kind, p, vy = 0] of list) {
     const n = seen[t] = (seen[t] || 0) + 1, key = t + "#" + n;
-    let el = old.get(key);
-    if (!el) { el = document.createElement("span"); el.dataset.k = key; el.style.top = y * 100 + "%"; box.appendChild(el); }
-    el.className = "ow " + kind;
-    el.style.left = Math.min(x * 100, 78) + "%"; el.style.top = y * 100 + "%";
-    el.textContent = "";
-    if (p) { const b = document.createElement("b"); b.textContent = t.slice(0, p); el.append(b, t.slice(p)); } else el.textContent = t;
-    keep.add(key);
+    const w = opp.words.get(key) || { t, el: null, drawn: null, shown: y };
+    Object.assign(w, { x, y0: y, vy, kind, p, t0: now });
+    opp.words.set(key, w); keep.add(key);
   }
-  for (const [k, e] of old) if (!keep.has(k)) e.remove();
+  for (const [k, w] of opp.words) if (!keep.has(k)) { if (w.el) w.el.remove(); opp.words.delete(k); }
+  opp.at = now;
+}
+function oppFrame(now) {
+  if (!g || !g.online) return;
+  const box = WIDE.matches ? $("oppWords") : $("oppMini");
+  if (opp.box !== box) { for (const w of opp.words.values()) { if (w.el) w.el.remove(); w.el = null; } opp.box = box; }
+  for (const w of opp.words.values()) {
+    if (!w.el) { w.el = document.createElement("span"); box.appendChild(w.el); w.drawn = null; }
+    const sig = w.kind + "|" + w.p;
+    if (w.drawn !== sig) {
+      w.drawn = sig; w.el.className = "ow " + w.kind; w.el.textContent = "";
+      if (w.p) { const b = document.createElement("b"); b.textContent = w.t.slice(0, w.p); w.el.append(b, w.t.slice(w.p)); }
+      else w.el.textContent = w.t;
+    }
+    const target = w.y0 + w.vy * Math.min(1.5, (now - w.t0) / 1000);
+    w.shown += (target - w.shown) * .35;               // ease towards it, no jumps
+    w.el.style.left = Math.min(w.x * 100, 78) + "%";
+    w.el.style.top = Math.min(w.shown, 1) * 100 + "%";
+  }
+  const slow = !g.over && now - opp.at > 2500;
+  $("oppLive").textContent = slow ? "⏳ connection slow…" : "● live";
+  $("oppLive").className = "live" + (slow ? " slow" : "");
+  $("vsMiniTag").textContent = `${g.online.opp}-nte mazha ` + (slow ? "⏳" : "● live");
+  $("vsMiniTag").className = "tag" + (slow ? " slow" : "");
+  opp.raf = requestAnimationFrame(oppFrame);
 }
 function sendBoard() {
   const W = field.clientWidth, H = field.clientHeight, v = input.value.trim().toLowerCase();
   let tgt = null;
   if (v) for (const w of g.words) if (w.key.startsWith(v) && (!tgt || w.y > tgt.y)) tgt = w;
-  net.send({ type: "board", w: g.words.slice(0, 24).map(w => [w.text.slice(0, 24), +(w.x / W).toFixed(3), +(w.y / H).toFixed(3), w.kind || "", w === tgt ? v.length : 0]) });
+  const f = g.speedF ?? 1;
+  net.send({ type: "board", w: g.words.slice(0, 24).map(w => [w.text.slice(0, 24), +(w.x / W).toFixed(3), +(w.y / H).toFixed(3), w.kind || "", w === tgt ? v.length : 0, +(w.v * f / H).toFixed(4)]) });
 }
 function updateVs() {
   if (!g || !g.online) return;
@@ -774,7 +817,7 @@ function onNet(m) {
     case "lobby": showRoom(m); break;
     case "start": countdown(m); break;
     case "opp": if (g && g.online && !g.over) paintOpp(m); break;
-    case "opp_board": if (g && g.online && !g.over) renderOppBoard(m.w); break;
+    case "opp_board": if (g && g.online && !g.over) onOppBoard(m.w); break;
     case "attack":
       if (g && g.online && !g.over) {
         for (let i = 0; i < m.n; i++) setTimeout(() => { if (g && !g.over) spawn("fire"); }, i * 350);
